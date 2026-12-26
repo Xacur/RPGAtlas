@@ -58,6 +58,12 @@ is written under `src-tauri/target/release/bundle/appimage/`. Run it with
 executable permission. Test on a system with FUSE support or use AppImage
 extraction mode if FUSE is unavailable.
 
+The build requires `patchelf` and `curl`. If final runtime downloading fails,
+the wrapper downloads the official AppImage type-2 runtime with HTTP redirects,
+validates its ELF architecture and caches it privately. It extracts the official
+linuxdeploy output plugin and calls appimagetool with `--runtime-file` against
+the completed AppDir. Remove the private cache to refresh the runtime.
+
 The AppImage command uses Tauri's normal bundler with `NO_STRIP=1` to
 avoid older linuxdeploy strip tools failing on newer ELF sections. It keeps
 Tauri's media bundling enabled. The build uses a private tool cache under

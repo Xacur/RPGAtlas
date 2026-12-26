@@ -3,9 +3,11 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assembleAppImage, runtimeArchitecture } from './appimage-runtime.mjs';
 import { patchGtkPlugin } from './patch-linuxdeploy-gtk.mjs';
 
 if (process.platform !== 'linux') throw new Error('AppImage builds require Linux.');
+runtimeArchitecture(process.arch);
 const root = fileURLToPath(new URL('..', import.meta.url));
 // Keep upstream tools untouched. Tauri downloads missing tools into this private cache.
 const original = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'tauri');
@@ -57,4 +59,14 @@ if (result.status && /Installing GDK PixBufs|gdk-pixbuf-2\.0.*No such file/i.tes
   console.log('Retrying with the private GTK compatibility patch.');
   result = build();
 }
-process.exitCode = result.status;
+if (result.status && /Failed to download runtime(?: file)?/i.test(result.output)) {
+  console.log('Retrying final AppImage assembly with a cached official runtime.');
+  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  assembleAppImage({
+    cache, arch: process.arch, version,
+    bundleDir: join(root, 'src-tauri/target/release/bundle/appimage')
+  });
+  process.exitCode = 0;
+} else {
+  process.exitCode = result.status;
+}

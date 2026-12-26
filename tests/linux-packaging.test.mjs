@@ -21,3 +21,28 @@ test('patch guards external loaders and is idempotent', () => {
 test('unknown upstream plugin layout fails safely', () => {
   assert.throws(() => patchGtkPlugin('unexpected upstream script'), /Unrecognized/);
 });
+
+import { runtimeArchitecture, isRuntimeElf } from '../scripts/appimage-runtime.mjs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+test('runtime architecture and ELF validation', () => {
+  assert.equal(runtimeArchitecture('x64').runtime, 'x86_64');
+  assert.equal(runtimeArchitecture('arm64').machine, 183);
+  assert.throws(() => runtimeArchitecture('ia32'), /Unsupported/);
+  const dir = mkdtempSync(join(tmpdir(), 'atlas-runtime-test-'));
+  try {
+    const path = join(dir, 'runtime');
+    const elf = Buffer.alloc(128);
+    elf.write('\x7fELF', 0, 'ascii');
+    elf[4] = 2;
+    elf[5] = 1;
+    elf.writeUInt16LE(62, 18);
+    writeFileSync(path, elf);
+    assert.equal(isRuntimeElf(path, 62), true);
+    assert.equal(isRuntimeElf(path, 183), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
