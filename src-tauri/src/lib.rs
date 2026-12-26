@@ -111,24 +111,18 @@ const PLAYTEST_IDLE_PATH: &str = "/playtest-idle.html";
 /// The bundled player page an actual playtest runs.
 const PLAYTEST_PLAY_PATH: &str = "/play.html";
 
-/// `current` rewritten to `path` on the same origin (query/fragment dropped).
-/// Pure, so the playtest navigation targets are cargo-testable.
-fn same_origin(mut current: tauri::Url, path: &str) -> tauri::Url {
-    current.set_path(path);
-    current.set_query(None);
-    current.set_fragment(None);
-    current
+/// Resolve bundled pages against the editor's actual application URL. A
+/// newly created or parked secondary webview may still report about:blank;
+/// it cannot serve as the base for application navigation.
+fn app_page_url(editor: &tauri::Url, path: &str) -> Result<tauri::Url, String> {
+    editor.join(path).map_err(|e| e.to_string())
 }
 
-/// The URL `open_playtest` must navigate the playtest webview to, or `None`
-/// when it is already on the player page and a plain reload is right (a reload
-/// reboots the game into the project the editor just autosaved).
-fn playtest_boot_target(current: tauri::Url) -> Option<tauri::Url> {
-    if current.path() == PLAYTEST_PLAY_PATH {
-        None
-    } else {
-        Some(same_origin(current, PLAYTEST_PLAY_PATH))
-    }
+fn editor_page_url(app: &tauri::AppHandle, path: &str) -> Result<tauri::Url, String> {
+    let editor = app
+        .get_webview_window("main")
+        .ok_or_else(|| "Editor window was not initialized.".to_string())?;
+    app_page_url(&editor.url().map_err(|e| e.to_string())?, path)
 }
 
 /// Open (or focus) the play-test window, pointed at the bundled play.html.
@@ -149,10 +143,12 @@ fn open_playtest(app: tauri::AppHandle) -> Result<(), String> {
         .get_webview_window("playtest")
         .ok_or_else(|| "Play-test window was not initialized.".to_string())?;
 
-    let current = playtest.url().map_err(|e| e.to_string())?;
-    match playtest_boot_target(current) {
-        Some(play) => playtest.navigate(play).map_err(|e| e.to_string())?,
-        None => playtest.reload().map_err(|e| e.to_string())?,
+    let target = editor_page_url(&app, PLAYTEST_PLAY_PATH)?;
+    // Some webviews cannot report a valid URL until the first navigation.
+    if playtest.url().ok().as_ref() == Some(&target) {
+        playtest.reload().map_err(|e| e.to_string())?;
+    } else {
+        playtest.navigate(target).map_err(|e| e.to_string())?;
     }
     playtest.show().map_err(|e| e.to_string())?;
     playtest.set_focus().map_err(|e| e.to_string())?;
@@ -553,8 +549,8 @@ pub fn run() {
                     api.prevent_close();
                     let _ = window.hide();
                     if let Some(webview) = window.app_handle().get_webview_window("playtest") {
-                        if let Ok(url) = webview.url() {
-                            let _ = webview.navigate(same_origin(url, PLAYTEST_IDLE_PATH));
+                        if let Ok(url) = editor_page_url(window.app_handle(), PLAYTEST_IDLE_PATH) {
+                            let _ = webview.navigate(url);
                         }
                     }
                 }
@@ -621,33 +617,34 @@ mod playtest_nav_tests {
     }
 
     #[test]
-    fn idle_page_navigates_to_the_player_on_the_same_origin() {
-        // Windows app origin (useHttpsScheme): the parked window must be sent
-        // to play.html without leaving the origin (localStorage sharing).
-        let got = playtest_boot_target(url("https://tauri.localhost/playtest-idle.html"));
-        assert_eq!(got, Some(url("https://tauri.localhost/play.html")));
-        // Non-Windows app origin keeps its scheme/host too.
-        let got = playtest_boot_target(url("tauri://localhost/playtest-idle.html"));
-        assert_eq!(got, Some(url("tauri://localhost/play.html")));
+    fn bundled_pages_use_editor_origin_even_when_playtest_is_blank() {
+        for (editor, expected) in [
+            ("https://tauri.localhost/index.html", "https://tauri.localhost/play.html"),
+            ("http://tauri.localhost/", "http://tauri.localhost/play.html"),
+            ("tauri://localhost/index.html", "tauri://localhost/play.html"),
+            ("http://localhost:1420/index.html", "http://localhost:1420/play.html"),
+        ] {
+            assert_eq!(
+                app_page_url(&url(editor), PLAYTEST_PLAY_PATH).unwrap(),
+                url(expected)
+            );
+            let idle = app_page_url(&url(editor), PLAYTEST_IDLE_PATH).unwrap();
+            assert_eq!(idle.path(), PLAYTEST_IDLE_PATH);
+            let editor = url(editor);
+            assert_eq!(idle.scheme(), editor.scheme());
+            assert_eq!(idle.host_str(), editor.host_str());
+            assert_eq!(idle.port(), editor.port());
+        }
     }
 
     #[test]
-    fn player_page_reloads_instead_of_navigating() {
-        // Play pressed while a playtest is already up: reload (None) so the
-        // game reboots into the freshest autosave.
-        assert_eq!(
-            playtest_boot_target(url("https://tauri.localhost/play.html")),
-            None
-        );
-    }
-
-    #[test]
-    fn same_origin_drops_query_and_fragment() {
-        // A page that navigated itself (e.g. with ?flags) still parks clean.
-        let got = same_origin(
-            url("https://tauri.localhost/play.html?fakehost=1#s"),
+    fn navigation_drops_editor_query_and_fragment() {
+        let got = app_page_url(
+            &url("https://tauri.localhost/index.html?x=1#s"),
             PLAYTEST_IDLE_PATH,
-        );
+        )
+        .unwrap();
         assert_eq!(got, url("https://tauri.localhost/playtest-idle.html"));
+        assert!(app_page_url(&url("about:blank"), PLAYTEST_PLAY_PATH).is_err());
     }
 }
