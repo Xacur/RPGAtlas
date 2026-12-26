@@ -29,13 +29,38 @@ be merged. These things are settled:
 
 ## Setting up
 
-You need Windows 10 or 11, [Node.js](https://nodejs.org) 20 or newer, and
+For Windows builds you need Windows 10 or 11, [Node.js](https://nodejs.org) 20 or newer, and
 [Rust](https://www.rust-lang.org/tools/install) (for the desktop app).
 
 ```sh
 npm install
 npm run package:exe   # builds RPGAtlas-Desktop.exe from your copy of the source
 ```
+
+### Linux desktop editor
+
+Install Node.js 20+, Rust and the Tauri Linux prerequisites. On Ubuntu 24.04 the
+system packages used by the AppImage workflow are
+
+```sh
+sudo apt-get update
+sudo apt-get install -y build-essential curl wget file libssl-dev libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pulseaudio patchelf
+npm ci
+npm run tauri:dev
+npm run tauri:appimage
+```
+
+On Arch, install the equivalent WebKitGTK 4.1, GTK, GStreamer base/good and
+audio output plugins, appindicator, librsvg and build tools from the system
+repositories. Package names and plugin locations differ by distribution.
+Tauri may download its Linux bundling tools on the first build. The AppImage
+is written under `src-tauri/target/release/bundle/appimage/`. Run it with
+executable permission. Test on a system with FUSE support or use AppImage
+extraction mode if FUSE is unavailable.
+
+The Linux editor workflow uploads the AppImage as `linux-editor-appimage`.
+It can also be called from a release workflow using `workflow_call` to
+retrieve that artifact. Publishing remains the release workflow's responsibility.
 
 A short tour of the code is in the [README](README.md#code-structure), and a longer one is in
 [`docs/architectural_overview.md`](docs/architectural_overview.md). [`AGENTS.md`](AGENTS.md) lists the

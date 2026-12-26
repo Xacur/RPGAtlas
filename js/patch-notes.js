@@ -5,6 +5,15 @@
 export const PATCH_NOTES = [
   {
     date: "December 26, 2026",
+    title: "Linux desktop editor",
+    summary: "The desktop editor can be packaged as an AppImage for Linux.",
+    items: [
+      "Linux builds include media support for music and sound effects.",
+      "Dropdown text stays readable with the desktop theme.",
+    ],
+  },
+  {
+    date: "December 26, 2026",
     title: "Message windows that fit their words, and text codes at the press of a button",
     summary:
       "Show Text windows shrink to fit what they say, the Dim look stays readable, and the editor shows you each message as you write it.",

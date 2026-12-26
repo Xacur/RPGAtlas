@@ -38,14 +38,24 @@
   },
   "bundle": {
     "active": true,
-    "icon": ["icons/icon.ico"],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
     "fileAssociations": [
       {
-        "ext": ["rpgatlas"],
+        "ext": [
+          "rpgatlas"
+        ],
         "name": "RPGAtlas Game",
         "description": "RPGAtlas game project",
         "role": "Editor"
       }
-    ]
+    ],
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    }
   }
 }

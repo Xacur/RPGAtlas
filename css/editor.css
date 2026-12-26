@@ -57,6 +57,12 @@ input, select, textarea {
   background: var(--panel-3); color: var(--text-bright); border: 1px solid var(--line-3);
   border-radius: 4px; padding: 4px 7px; font: inherit;
 }
+/* Keep native select popups readable with WebKitGTK and system themes. */
+select, select option {
+  color-scheme: dark;
+  background-color: var(--panel-3);
+  color: var(--text-bright);
+}
 textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; }
 input:focus, select:focus, textarea:focus { outline: 1px solid var(--gold-edge); }
 /* keyboard-navigation completeness (Stage F): tabbing shows a visible focus

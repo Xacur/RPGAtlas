@@ -1,0 +1,50 @@
+name: Linux editor AppImage
+
+on:
+  pull_request:
+    paths:
+      - 'src-tauri/**'
+      - 'src/**'
+      - 'js/**'
+      - 'css/**'
+      - 'img/**'
+      - 'scripts/**'
+      - 'index.html'
+      - 'play.html'
+      - 'package*.json'
+      - '.github/workflows/linux-editor.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      artifact-name:
+        description: Name of the downloadable AppImage artifact
+        value: ${{ jobs.build.outputs.artifact-name }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      artifact-name: linux-editor-appimage
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libssl-dev libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pulseaudio patchelf
+      - run: npm ci
+      - name: Build editor AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: npm run tauri:appimage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-editor-appimage
+          path: src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
