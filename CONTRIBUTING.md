@@ -58,6 +58,19 @@ is written under `src-tauri/target/release/bundle/appimage/`. Run it with
 executable permission. Test on a system with FUSE support or use AppImage
 extraction mode if FUSE is unavailable.
 
+The AppImage command uses Tauri's normal bundler with `NO_STRIP=1` to
+avoid older linuxdeploy strip tools failing on newer ELF sections. It keeps
+Tauri's media bundling enabled. The build uses a private tool cache under
+`src-tauri/target/packaging-cache`, copying available upstream Tauri tools
+from the user cache and allowing Tauri to download missing official tools.
+When the upstream GTK plugin expects legacy GDK Pixbuf loaders, a small
+build-time patch skips loader deployment and cache setup if the directories
+are absent. Systems with external loaders retain the upstream behavior.
+The user cache and system libraries are untouched. An unrecognized plugin
+layout fails with an error for review. Remove the private cache to refresh
+the tools after a Tauri update. This workaround requires packaged audio and
+image loading checks on both Arch and Ubuntu.
+
 The Linux editor workflow uploads the AppImage as `linux-editor-appimage`.
 It can also be called from a release workflow using `workflow_call` to
 retrieve that artifact. Publishing remains the release workflow's responsibility.

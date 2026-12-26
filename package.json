@@ -21,7 +21,7 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "package:exe": "node scripts/package-exe.mjs",
-    "tauri:appimage": "tauri build --bundles appimage"
+    "tauri:appimage": "node scripts/build-linux-appimage.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",
