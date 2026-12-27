@@ -46,3 +46,33 @@ test('runtime architecture and ELF validation', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+import { mkdirSync, existsSync, readFileSync, chmodSync } from 'node:fs';
+import { prepareGStreamer } from '../scripts/prepare-appimage-gstreamer.mjs';
+
+test('GStreamer packaging removes Python plugin and configures bundled scanner', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'atlas-gst-test-'));
+  try {
+    const lib = join(dir, 'usr/lib');
+    const plugins = join(lib, 'gstreamer-1.0');
+    const hooks = join(dir, 'apprun-hooks');
+    mkdirSync(plugins, { recursive: true });
+    mkdirSync(hooks);
+    writeFileSync(join(plugins, 'gst-plugin-scanner'), 'scanner');
+    chmodSync(join(plugins, 'gst-plugin-scanner'), 0o755);
+    writeFileSync(join(plugins, 'libgstpython.so'), 'python plugin');
+    writeFileSync(join(plugins, 'libgstaudioconvert.so'), 'audio');
+    writeFileSync(join(hooks, 'linuxdeploy-plugin-gstreamer.sh'), 'old hook');
+    prepareGStreamer(dir);
+    assert.equal(existsSync(join(plugins, 'libgstpython.so')), false);
+    assert.equal(existsSync(join(plugins, 'libgstaudioconvert.so')), true);
+    const hook = readFileSync(join(hooks, 'linuxdeploy-plugin-gstreamer.sh'), 'utf8');
+    assert.match(hook, /GST_PLUGIN_SCANNER_1_0="\$GST_PLUGIN_SYSTEM_PATH_1_0\/gst-plugin-scanner"/);
+    assert.match(hook, /GST_PLUGIN_SYSTEM_PATH_1_0="\$APPDIR\/usr\/lib\/gstreamer-1.0"/);
+    assert.doesNotMatch(hook, /gstreamer1\.0\/gstreamer-1\.0/);
+    prepareGStreamer(dir);
+    assert.equal(readFileSync(join(hooks, 'linuxdeploy-plugin-gstreamer.sh'), 'utf8'), hook);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

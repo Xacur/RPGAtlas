@@ -8,7 +8,7 @@ export const PATCH_NOTES = [
     title: "Linux desktop editor",
     summary: "The desktop editor can be packaged as an AppImage for Linux.",
     items: [
-      "Linux builds include media support for music and sound effects.",
+      "Linux AppImages include media support and a corrected GStreamer scanner path for playtesting.",
       "Dropdown text stays readable with the desktop theme.",
     ],
   },

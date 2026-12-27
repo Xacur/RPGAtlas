@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assembleAppImage, runtimeArchitecture } from './appimage-runtime.mjs';
+import { prepareGStreamer } from './prepare-appimage-gstreamer.mjs';
 import { patchGtkPlugin } from './patch-linuxdeploy-gtk.mjs';
 
 if (process.platform !== 'linux') throw new Error('AppImage builds require Linux.');
@@ -59,13 +60,12 @@ if (result.status && /Installing GDK PixBufs|gdk-pixbuf-2\.0.*No such file/i.tes
   console.log('Retrying with the private GTK compatibility patch.');
   result = build();
 }
-if (result.status && /Failed to download runtime(?: file)?/i.test(result.output)) {
-  console.log('Retrying final AppImage assembly with a cached official runtime.');
+const runtimeFailed = result.status && /Failed to download runtime(?: file)?/i.test(result.output);
+if (!result.status || runtimeFailed) {
+  const bundleDir = join(root, 'src-tauri/target/release/bundle/appimage');
+  prepareGStreamer(join(bundleDir, 'RPGAtlas.AppDir'));
   const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  assembleAppImage({
-    cache, arch: process.arch, version,
-    bundleDir: join(root, 'src-tauri/target/release/bundle/appimage')
-  });
+  assembleAppImage({ cache, arch: process.arch, version, bundleDir });
   process.exitCode = 0;
 } else {
   process.exitCode = result.status;
