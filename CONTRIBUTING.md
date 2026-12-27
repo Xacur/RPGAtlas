@@ -133,7 +133,7 @@ node scripts/repair-appimage-gstreamer.mjs
 
 Inspect the mounted or extracted AppImage's
 `apprun-hooks/linuxdeploy-plugin-gstreamer.sh`. Check that
-`usr/lib/gstreamer-1.0/gst-plugin-scanner` is executable and
+the scanner path recorded in the hook is executable and
 `ldd` reports no missing libraries. Launch with `GST_DEBUG=GST_PLUGIN_LOADING:5`
 to inspect plugin discovery. Test music, sound effects, video and repeated
 playtests on the resulting AppImage.
