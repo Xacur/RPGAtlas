@@ -258,6 +258,28 @@ pub fn game_export_data(
     Ok(())
 }
 
+/// Save the same chunked transfer as a finished web game. Only the native
+/// picker determines the destination. Drop the buffer even on cancellation.
+#[tauri::command(async)]
+pub fn web_game_save(
+    app: tauri::AppHandle,
+    incoming: tauri::State<'_, Incoming>,
+    name: String,
+) -> Result<Option<String>, String> {
+    use tauri::Manager;
+    use tauri_plugin_dialog::DialogExt;
+    let bytes = std::mem::take(&mut *incoming.0.lock().map_err(|e| e.to_string())?);
+    let ext = if name.ends_with(".zip") { "zip" } else { "html" };
+    let mut dialog = app.dialog().file().add_filter("Web game", &[ext]).set_file_name(name);
+    if let Ok(dir) = app.path().download_dir() {
+        dialog = dialog.set_directory(dir);
+    }
+    let Some(file) = dialog.blocking_save_file() else { return Ok(None) };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 /// Everything has arrived (see `parse_package`): build the game at the path the
 /// user chose.
 #[tauri::command(async)]

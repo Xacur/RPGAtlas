@@ -1,6 +1,6 @@
 /* RPGAtlas — src-tauri/src/rm_source.rs
    Reads an RPG Maker MV/MZ project folder for File ▸ Import from RPG Maker. The
-   player picks the folder in the normal Windows dialog; this side lists its files
+   player picks the folder in the native folder dialog; this side lists its files
    and hands over their bytes. Read-only, and only inside a folder that really is an
    RPG Maker project (it has data/System.json), and there only its data, js, img and
    audio folders. Same path guard as project_paths.rs, so no new Tauri capability is
@@ -102,6 +102,17 @@ mod tests {
         for bad in ["secret.txt", "save/file1.rpgsave", "data/../secret.txt", "img/../../x", ""] {
             assert!(read_file(&s, bad).is_err(), "{bad} should be refused");
         }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn preserves_case_spaces_and_unicode_in_asset_paths() {
+        let asset = "audio/bgm/Noche de 雨.ogg";
+        let (root, folder) = make("Linux MV", &["data/System.json", asset]);
+        let paths: Vec<String> = serde_json::from_str(&rm_folder_scan(folder.clone()).unwrap()).unwrap();
+        assert!(paths.iter().any(|p| p == asset));
+        assert_eq!(read_file(&folder, asset).unwrap(), asset.as_bytes());
         std::fs::remove_dir_all(root).unwrap();
     }
 

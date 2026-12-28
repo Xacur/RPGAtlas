@@ -394,12 +394,14 @@ const projectRepo = new BrowserProjectRepository(
     ]);
     const entries = buildWebZipEntries(game.html, title, template, icon192, icon512);
     const zipBytes = buildZip(entries);
+    if (host.isLinuxDesktop) return host.saveWebGame(zipBytes, game.baseName + "-web.zip");
     downloadBlob(new Blob([zipBytes as any], { type: "application/zip" }), game.baseName + "-web.zip");
   }
   /** Make a Windows game: ask where it goes, then build it there. Resolves to the
    *  file's name, or null when the user cancelled. The Console's `build exe` and
    *  the export window both call this. `onStart` runs once the place is chosen. */
   export async function exportWindowsGame(onStart?: () => void): Promise<string | null> {
+    if (host.isLinuxDesktop) throw new Error("Choose a web page or web zip on Linux.");
     if (!host.isTauri) throw new Error("Windows games can only be made in the RPGAtlas desktop app.");
     const path = await host.gameExportChoose(S.proj.system.title || "");
     if (!path) return null;
@@ -408,7 +410,11 @@ const projectRepo = new BrowserProjectRepository(
     await host.gameExportWrite(packGame(await gamePackageFor(S.proj, game.html, path)));
     return baseName(path);
   }
-  export function exportStandaloneHtmlFile() {
+  export async function exportStandaloneHtmlFile() {
+    if (host.isLinuxDesktop) {
+      const game = await buildStandaloneGame(S.proj, assetsWithAudio);
+      return host.saveWebGame(new TextEncoder().encode(game.html), game.baseName + ".html");
+    }
     return writeStandaloneHtml(S.proj, assetsWithAudio);
   }
 
@@ -442,7 +448,7 @@ const projectRepo = new BrowserProjectRepository(
       class: "roomy export-modal",
       content: h("div", null,
         h("p", null, "Turn your game into something other people can play. They don't need RPGAtlas."),
-        way("Windows game", "One .exe file. It opens in its own window, like any other game, and keeps its own saves.",
+        host.isLinuxDesktop ? null : way("Windows game", "One .exe file. It opens in its own window, like any other game, and keeps its own saves.",
           "Make Windows Game", async () => {
             const name = await exportWindowsGame(working);
             return name && "Your game is ready: " + name;
@@ -450,17 +456,19 @@ const projectRepo = new BrowserProjectRepository(
         way("Web page", "One .html file that opens in any web browser, on Windows, Mac, Linux and tablets.",
           "Make Web Page", async () => {
             working();
-            await exportStandaloneHtmlFile();
+            const path = await exportStandaloneHtmlFile();
+            if (host.isLinuxDesktop) return path && "Saved " + path;
             return "Your web page is in your Downloads folder.";
-          }),
+          }, host.isLinuxDesktop),
         way("itch.io or your own website", "A .zip ready to upload. Players can install it like an app and play it offline.",
           "Make Web Zip", async () => {
             working();
-            await exportWebZip();
+            const path = await exportWebZip();
+            if (host.isLinuxDesktop) return path && "Saved " + path;
             return "Your web zip is in your Downloads folder.";
           }),
         status,
-        h("p", { class: "dim" }, "Windows may warn players about a game from an unknown publisher. They can choose More info, then Run anyway."),
+        host.isLinuxDesktop ? null : h("p", { class: "dim" }, "Windows may warn players about a game from an unknown publisher. They can choose More info, then Run anyway."),
       ),
     });
   }

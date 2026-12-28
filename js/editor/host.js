@@ -9,6 +9,7 @@ const tauri = typeof window !== "undefined" ? window.__TAURI__ : undefined;
 
 /** True when running inside the Tauri desktop wrapper. */
 export const isTauri = !!tauri;
+export const isLinuxDesktop = isTauri && /^Linux/i.test(navigator.platform);
 
 function invoke(cmd, args) {
   return tauri.core.invoke(cmd, args);
@@ -21,12 +22,22 @@ export function gameExportChoose(title) {
 
 /** Write the Windows game (bytes from packGame). Resolves to its path. */
 export async function gameExportWrite(bytes) {
+  await sendGameData(bytes);
+  return invoke("game_export_write");
+}
+
+// WebKitGTK downloads give the editor no confirmation of a successful save.
+export async function saveWebGame(bytes, name) {
+  await sendGameData(bytes);
+  return invoke("web_game_save", { name });
+}
+
+async function sendGameData(bytes) {
   const PIECE = 4 * 1024 * 1024; // one huge message would crash the window
   await invoke("game_export_data", new Uint8Array(0)); // start afresh
   for (let at = 0; at < bytes.length; at += PIECE) {
     await invoke("game_export_data", bytes.slice(at, at + PIECE));
   }
-  return invoke("game_export_write");
 }
 
 /** Open (or focus) the native play-test window. */

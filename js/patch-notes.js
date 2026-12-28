@@ -6,6 +6,16 @@ export const PATCH_NOTES = [
   {
     date: "December 27, 2026",
     version: "2.8.0",
+    title: "RPGAtlas Linux Community Build",
+    summary: "The community AppImage brings the RPGAtlas 2.8.0 desktop editor to Linux.",
+    items: [
+      "Open a project folder, edit maps and playtest in a separate window.",
+      "Choose Make Web Page or Make Web Zip to save a playable game. Make Windows Game remains available on Windows.",
+    ],
+  },
+  {
+    date: "December 27, 2026",
+    version: "2.8.0",
     title: "RPGAtlas 2.8.0, with quests, nights and RPG Maker art",
     summary:
       "Quests can be finished, your game can have its own day and night, and RPG Maker games bring their pictures and sound along.",
@@ -92,15 +102,6 @@ export const PATCH_NOTES = [
       "To put a command in an exact spot, click an \"Add command…\" line first, as before. Move Up in the right-click menu moves a command higher.",
       "Pick lists for items, skills, weapons and more say \"1: Potion\" instead of \"1: Icon 24 · Potion\".",
       "A new game made with \"Empty map\" no longer starts with two switches named after the sample game's story.",
-    ],
-  },
-  {
-    date: "December 26, 2026",
-    title: "Linux desktop editor",
-    summary: "You can now build the RPGAtlas editor as a Linux AppImage.",
-    items: [
-      "Open a project folder, edit maps and playtest in a separate window on Linux.",
-      "Play music and sound effects through wired or Bluetooth headphones and switch between them while you play.",
     ],
   },
   {

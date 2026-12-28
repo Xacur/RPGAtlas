@@ -31,7 +31,7 @@ registerConsoleCommand({
   usage: "build web",
   async run() {
     saveNow();
-    await exportWebZip();
+    if (await exportWebZip() === null) return done([text("Save cancelled.", "dim")], { target: "web", ok: false });
     return done([
       text("✓ Web zip built and downloaded.", "ok"),
       text("Upload it straight to itch.io (HTML5 game) or any static host — players can install it as an app and replay offline.", "dim"),
@@ -46,7 +46,7 @@ registerConsoleCommand({
   usage: "build html",
   async run() {
     saveNow();
-    await exportStandaloneHtmlFile();
+    if (await exportStandaloneHtmlFile() === null) return done([text("Save cancelled.", "dim")], { target: "html", ok: false });
     return done([
       text("✓ Standalone HTML built.", "ok"),
       text("One file, no server needed — send it to anyone; it opens in their browser.", "dim"),

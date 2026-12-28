@@ -424,7 +424,34 @@ pub(crate) fn reveal_path(path: &std::path::Path) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let spawned = std::process::Command::new("open").arg(path).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
-    let spawned = std::process::Command::new("xdg-open").arg(path).spawn();
+    let spawned = {
+        let mut opener = std::process::Command::new("xdg-open");
+        // Launch the host file manager without AppRun's bundled libraries,
+        // GTK modules or media plugins. Keep desktop session and D-Bus settings.
+        if let Some(dir) = std::env::var_os("APPDIR").filter(|d| !d.is_empty()) {
+            for key in [
+                "PATH", "LD_LIBRARY_PATH", "LD_PRELOAD", "XDG_DATA_DIRS", "GTK_PATH",
+                "GTK_DATA_PREFIX", "GTK_EXE_PREFIX", "GTK_IM_MODULE_FILE", "GI_TYPELIB_PATH",
+                "GSETTINGS_SCHEMA_DIR", "GIO_EXTRA_MODULES", "GST_PLUGIN_SYSTEM_PATH",
+                "GST_PLUGIN_SYSTEM_PATH_1_0", "GST_PLUGIN_PATH", "GST_PLUGIN_PATH_1_0",
+                "GST_PLUGIN_SCANNER", "GST_PLUGIN_SCANNER_1_0", "GST_PTP_HELPER_1_0",
+            ] {
+                let Some(value) = std::env::var_os(key) else { continue };
+                let host = std::env::split_paths(&value).filter(|p| !p.starts_with(&dir));
+                if let Ok(paths) = std::env::join_paths(host) {
+                    if paths.is_empty() {
+                        opener.env_remove(key);
+                    } else {
+                        opener.env(key, paths);
+                    }
+                }
+            }
+            for key in ["APPDIR", "APPIMAGE", "GDK_BACKEND", "GTK_THEME"] {
+                opener.env_remove(key);
+            }
+        }
+        opener.arg(path).spawn()
+    };
     spawned.map(|_| ()).map_err(|e| e.to_string())
 }
 
@@ -609,6 +636,7 @@ pub fn run() {
             launch::take_launch_path,
             game_export::game_export_choose,
             game_export::game_export_data,
+            game_export::web_game_save,
             game_export::game_export_write
         ])
         .run(app_context())
