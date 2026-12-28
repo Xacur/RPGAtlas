@@ -2,7 +2,13 @@
   <img src="img/system/rpgatlas-logo.svg" width="96" alt="RPGAtlas logo">
 </p>
 
-<h1 align="center">RPGAtlas</h1>
+<h1 align="center">RPGAtlas Linux Community Build</h1>
+
+This fork, [Xacur/RPGAtlas](https://github.com/Xacur/RPGAtlas), packages the
+[official RPGAtlas project by DriftwoodGaming](https://github.com/DriftwoodGaming/RPGAtlas)
+as a community-maintained [Linux AppImage](#linux-appimage). Please report Linux packaging
+issues [here](https://github.com/Xacur/RPGAtlas/issues). Releases depend on volunteer testing.
+The engine and fork remain [GPL-3.0-or-later](LICENSE).
 
 <p align="center"><i>Chart your world. Tell your story.</i></p>
 
@@ -51,13 +57,45 @@ report of what came along and what to touch up. See
 
 ## Quick start
 
-RPGAtlas is a desktop app for Windows. Get it from the
+### Linux AppImage
+
+Download the AppImage and its matching `.sha256` from the same
+[community release](https://github.com/Xacur/RPGAtlas/releases). In their directory, run
+the following commands, substituting your version if needed. Stop if verification fails.
+
+```sh
+sha256sum --check RPGAtlas_2.8.0_amd64.AppImage.sha256 &&
+chmod +x RPGAtlas_2.8.0_amd64.AppImage &&
+./RPGAtlas_2.8.0_amd64.AppImage
+```
+
+- Use x86-64 Linux with glibc. Check `getconf GNU_LIBC_VERSION` against the minimum in
+  the release notes, measured across the runtime and bundled libraries. Older glibc
+  and musl-only systems are outside the target. If FUSE mounting is unavailable, run
+  `./RPGAtlas_2.8.0_amd64.AppImage --appimage-extract` and then `./squashfs-root/AppRun`.
+- Use a graphical session with X11 or XWayland, working host graphics drivers and WebGL
+  for 3D. Folder buttons use the desktop file manager through `xdg-open` (xdg-utils).
+  Sound needs an available PulseAudio-compatible service (including PipeWire with
+  pipewire-pulse) or ALSA. The build includes WebKitGTK 2.54.4 or newer and selected
+  GStreamer plugins. Development packages are only needed to build from source.
+- **Previously desktop-tested** on Arch Linux with a Debian-built AppImage. Debian 13
+  is the CI build environment. Other distributions meeting these requirements may work
+  but are unverified. Check individual release notes for desktop results.
+- Use **Make Web Page** or **Make Web Zip** and choose where to save. Native Linux
+  game export and desktop file association setup are outside this build.
+
+See [building and testing](CONTRIBUTING.md#linux-desktop-editor) and the
+[release checklist](CONTRIBUTING.md#linux-community-releases).
+
+### Official Windows build
+
+Get the Windows desktop app from the upstream
 [Releases page](https://github.com/DriftwoodGaming/RPGAtlas/releases):
 
 - **The installer** (`-setup.exe`) adds RPGAtlas to your Start menu and opens `game.rpgatlas` files with a
   double-click.
-- **`RPGAtlas-Desktop.exe`** is the same app as one file that runs without installing. A copy that matches
-  the source is also kept in this repository. Double-click **`Create Desktop Shortcut.cmd`** once to put an
+- **`RPGAtlas-Desktop.exe`** is the same app as one file that runs without installing. This fork keeps the upstream
+  Windows binary unchanged. Double-click **`Create Desktop Shortcut.cmd`** once to put an
   icon for it on your Desktop.
 
 The app is unsigned, so Windows may show an "unknown publisher" warning the first time: choose
@@ -271,7 +309,7 @@ as `Assets`, `RA`, and the plugin bridge remain stable globals for plugin compat
 
 Choose **File > Export Standalone Game** to build the current project as:
 
-- **Windows game** — one `.exe` that opens in its own window, with its own icon and saves. Nothing to
+- **Windows game** (Windows editor only) — one `.exe` that opens in its own window, with its own icon and saves. Nothing to
   install, and you need no extra tools to make it.
 - **Web page** — one cross-platform `.html` file that opens directly in a modern browser.
 - **Web zip** — for itch.io or your own website: `index.html` at the zip root (itch.io's HTML5 layout) plus a web-app

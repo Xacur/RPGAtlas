@@ -5,14 +5,23 @@ on:
   push:
     branches:
       - main
+      - linux-community
   workflow_dispatch:
   workflow_call:
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+      glibc:
+        value: ${{ jobs.build.outputs.glibc }}
 
 permissions:
   contents: read
 
 jobs:
   build:
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      glibc: ${{ steps.abi.outputs.glibc }}
     runs-on: ubuntu-24.04
     container: debian:trixie
     defaults:
@@ -52,12 +61,20 @@ jobs:
           echo "GSTREAMER_PLUGINS_DIR=$plugins" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
+      - run: npm run test:unit -- linux-export rm-art-cuts
+      # generate_context! embeds the frontend even for native tests.
+      - run: npm run stage
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+        env:
+          CARGO_PROFILE_TEST_DEBUG: "0"
 
       - name: Build with linuxdeploy 1-alpha-20251107-1
         run: |
@@ -93,6 +110,7 @@ jobs:
           done
 
       - name: Report maximum required GLIBC symbol version
+        id: abi
         run: |
           export LC_ALL=C
           # Include the AppImage runtime and all bundled ELFs, even plugins without executable bits.
@@ -106,9 +124,24 @@ jobs:
             sort -Vu > "$RUNNER_TEMP/glibc-versions"
           maximum=$(tail -n 1 "$RUNNER_TEMP/glibc-versions")
           echo "Maximum required GLIBC symbol version: ${maximum:?No GLIBC requirements found}"
+          echo "glibc=${maximum#GLIBC_}" >> "$GITHUB_OUTPUT"
+
+      - name: Check version and generate checksum
+        id: package
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" == "$(node -p "require('./src-tauri/tauri.conf.json').version")" ]]
+          cd src-tauri/target/release/bundle/appimage
+          image="RPGAtlas_${version}_amd64.AppImage"
+          sha256sum "$image" > "$image.sha256"
+          sha256sum --check "$image.sha256"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
           name: linux-editor-appimage
-          path: src-tauri/target/release/bundle/appimage/*.AppImage
+          retention-days: 14
+          path: |
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/appimage/*.AppImage.sha256
           if-no-files-found: error

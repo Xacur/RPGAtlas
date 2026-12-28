@@ -1,0 +1,57 @@
+name: Draft Linux community release
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Linux build number for this upstream version
+        required: true
+        type: string
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'Xacur/RPGAtlas' && github.ref == 'refs/heads/linux-community'
+    uses: ./.github/workflows/linux-editor.yml
+
+  draft:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: linux-editor-appimage
+      - name: Verify artifact and create unpublished release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          GLIBC: ${{ needs.build.outputs.glibc }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GLIBC" =~ ^[0-9]+(\.[0-9]+)+$ ]]
+          [[ "$REVISION" =~ ^[1-9][0-9]*$ ]]
+          tag="linux-v$VERSION-$REVISION"
+          image="RPGAtlas_${VERSION}_amd64.AppImage"
+          sha256sum "$image" | cmp - "$image.sha256"
+
+          # Never attach a new binary to an existing tag pointing at different source.
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$tag" <<< "$refs"; then
+            echo "::error::Tag already exists. Choose a fresh revision."
+            exit 1
+          fi
+          gh release create "$tag" "$image" "$image.sha256" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "RPGAtlas $VERSION Linux Community Build $REVISION" \
+            --notes "Community editor for x86-64 Linux, based on [DriftwoodGaming/RPGAtlas](https://github.com/DriftwoodGaming/RPGAtlas) $VERSION (GPL-3.0-or-later).
+
+          Requires glibc $GLIBC or newer and a compatible graphical desktop. See the [requirements and verification instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md#linux-appimage). Web page and web zip exports are available.
+
+          [Corresponding source](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA)"

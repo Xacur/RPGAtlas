@@ -108,3 +108,61 @@ used one.
 
 By contributing you agree that your work is shared under the project's
 [GNU GPL v3.0 or later](LICENSE).
+
+## Linux community releases
+
+Maintain Linux packaging on `linux-community` in Xacur/RPGAtlas. Leave the original
+feature branch and upstream PR untouched. With a clean checkout and `upstream` set to
+`https://github.com/DriftwoodGaming/RPGAtlas.git`, synchronize with a merge.
+
+```sh
+git switch linux-community
+git fetch upstream main
+git merge upstream/main
+npm ci
+npx playwright install chromium
+npm test
+npm run test:unit
+npm run test:net
+npm run typecheck
+npm run lint
+npm run stage
+cargo test --manifest-path src-tauri/Cargo.toml
+npm run test:e2e -- export.spec export-web import-art import-folder import-wizard
+```
+
+Resolve any conflicts keeping upstream engine behavior and the Linux build settings.
+Review the upstream version, patch notes, both cache queries, README examples and
+new desktop features. Commit any adjustments. After review, push only this branch to
+the fork. Keep the release workflow on the fork's default branch for manual dispatch
+(for example, set `linux-community` as the fork default). Enable Actions on the fork.
+
+1. In Actions run **Draft Linux community release** from `linux-community`.
+   Start at revision 1 for each upstream version, then increment for rebuilds
+   (first tag `linux-v2.8.0-1`). The read-only build checks the AppImage and generates
+   a checksum. The CI artifact expires after 14 days. Only the draft job can write
+   releases. It targets the dispatched commit and never publishes.
+2. Download both files from the draft. Follow the [README](README.md#linux-appimage).
+   Verify the recorded glibc requirement against the build log and check the source
+   commit, version and checksum. Record the distro, glibc, session and results.
+3. Complete the desktop checklist below on the exact draft binary. If something fails,
+   leave it unpublished, fix the issue and prepare a fresh draft. Add tested systems
+   and known limitations to the notes. **Publish release** in GitHub is the manual
+   approval step. There is no scheduled publication.
+
+### Desktop checklist
+
+- Launch on X11 and on Wayland with XWayland where available. Check map painting,
+  3D rendering, repeated playtest launches and clean shutdown.
+- Create, save, reopen and edit a project under a path with spaces and Unicode.
+  Reveal the project and asset import directories in the host file manager.
+- Play imported sound and music over wired and Bluetooth outputs. Switch outputs
+  during playback and check audio in a playtest.
+- Import authorized MV and MZ sample projects, including an MV `www` layout and a
+  ZIP. Linux folder detection expects exact `data/System.json` casing and standard
+  `img`, `audio` and `js` directories. Check pictures, music, sounds, the report
+  and persistence after reopening. Check cancellation and an invalid folder.
+- Confirm the Linux export dialog omits **Make Windows Game** and its warning.
+  Cancel and retry both web saves. Open the HTML locally and serve the extracted
+  ZIP from a static server. Check root `index.html`, graphics, audio and offline replay.
+  On Windows verify the existing Windows game option and web downloads still work.
